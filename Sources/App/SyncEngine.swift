@@ -36,14 +36,18 @@ final class SyncEngine: ObservableObject {
     private let uploader = Uploader()
     private let history = HistorySync()
     private var pending: [Sample] = []
-    private var cancellables: Set<AnyCancellable>
+    private var cancellables: Set<AnyCancellable> = []
     private var flushLoop: Task<Void, Never>?
     private var measurementLoops: [Task<Void, Never>] = []
     private var historyTimeout: Task<Void, Never>?
     private var started = false
 
-    nonisolated init() {
-        var bag = Set<AnyCancellable>()
+    nonisolated init() {}
+
+    func start() {
+        guard !started else { return }
+        started = true
+
         ble.onFrames = { [weak self] frames in
             Task { @MainActor in self?.handle(frames) }
         }
@@ -64,13 +68,8 @@ final class SyncEngine: ObservableObject {
             .sink { [weak self] _ in
                 Task { @MainActor in self?.objectWillChange.send() }
             }
-            .store(in: &bag)
-        cancellables = bag
-    }
+            .store(in: &cancellables)
 
-    func start() {
-        guard !started else { return }
-        started = true
         health.refreshAuthorizationStatus()
         flushLoop = Task { [weak self] in
             while !Task.isCancelled {
