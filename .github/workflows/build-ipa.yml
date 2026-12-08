@@ -1,0 +1,46 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Gerar projeto Xcode
+        run: xcodegen generate
+
+      - name: Compilar sem assinatura
+        run: |
+          xcodebuild \
+            -project VitalisBridge.xcodeproj \
+            -scheme VitalisBridge \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          ls -la build/Build/Products/Release-iphoneos/
+
+      - name: Empacotar .ipa
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/VitalisBridge.app Payload/
+          zip -r VitalisBridge.ipa Payload
+          ls -lh VitalisBridge.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VitalisBridge-ipa
+          path: VitalisBridge.ipa
+          if-no-files-found: error
